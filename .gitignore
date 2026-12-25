@@ -1,0 +1,43 @@
+﻿## Сборка и артефакты .NET
+[Bb]in/
+[Oo]bj/
+[Dd]ebug*/
+[Rr]elease*/
+artifacts/
+Artifacts/
+*.exe
+*.dll
+*.pdb
+*.cache
+*.user
+*.suo
+*.userprefs
+*.aps
+*.ilk
+*.log
+*.bak
+
+## NuGet и пакеты
+**/packages/
+**/*.nupkg
+project.lock.json
+
+## IDE и инструменты
+.vs/
+.idea/
+_ReSharper*/
+*.resharper
+[Tt]est[Rr]esult*
+
+## MonoGame / Content Pipeline (кэш и временные файлы)
+*.cachefile
+*.mgfxo.h
+Content/**/obj/
+Content/**/bin/
+
+## ОС
+[Tt]humbs.db
+.DS_Store
+**/.DS_Store
+*~
+~$*

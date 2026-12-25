@@ -2,8 +2,8 @@
 
 public class TileMap
 {
-    public int Width { get; set; }
-    public int Height { get; set; }
+    public int Width { get; }
+    public int Height { get; }
     private readonly TileType[,] _tiles;
 
     public TileMap(int width, int height, TileType defaultTile = TileType.Floor)
@@ -16,11 +16,8 @@ public class TileMap
         Width = width;
         Height = height;
         _tiles = new TileType[width, height];
-
-        if (defaultTile != TileType.Floor)
-        {
-            Fill(defaultTile);
-        }
+        Fill(defaultTile);
+        
     }
     
     public void Fill(TileType tileType)

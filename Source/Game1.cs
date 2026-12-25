@@ -27,7 +27,7 @@ public class Game1 : Microsoft.Xna.Framework.Game
         _graphics.PreferredBackBufferHeight = 640;
         _graphics.ApplyChanges();
 
-        _tileMap = new TileMap(width: 960, height: 640, defaultTile: TileType.Floor);
+        _tileMap = new TileMap(width: 960 / TileSize, height: 640 / TileSize, defaultTile: TileType.Floor);
 
         // Отрисовка стен
         for (int x = 0; x < 960 / 32; x++)
@@ -86,7 +86,6 @@ public class Game1 : Microsoft.Xna.Framework.Game
             for (int y = 0; y < _tileMap.Height; y++)
             {
                 TileType tile = _tileMap[x, y];
-                Vector2 position = new Vector2(x * TileSize, y * TileSize);
 
                 DrawTile(tile, x, y);
             }
