@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using DungeonDepths.Core;
 using DungeonDepths.Core.Entities;
@@ -17,11 +18,19 @@ public class Game1 : Microsoft.Xna.Framework.Game
     private const int TileSize = 32;
     private const int Width = 960;
     private const int Height = 640;
+    private const int HealthBarWidth = 32;
+    private const int HealthBarHeight = 5;
+    private const int HealthBarOffset = 4;
+
+    private static readonly TimeSpan AttackEffectDuration = TimeSpan.FromMilliseconds(150);
     private Texture2D _pixelTexture;
+    private SpriteFont _font;
 
     private GameSession _gameSession;
 
     private KeyboardState _previousKeyboardState;
+    
+    private readonly Dictionary<Enemy, TimeSpan> _damagedEnemies = new();
 
     public Game1()
     {
@@ -39,6 +48,11 @@ public class Game1 : Microsoft.Xna.Framework.Game
         _gameSession = new GameSession();
         _gameSession.Player.Damaged += OnPlayerDamaged;
 
+        foreach (var e in _gameSession.Enemies)
+        {
+            e.Damaged += OnEnemyDamaged;
+        }
+
         base.Initialize();
     }
 
@@ -47,6 +61,7 @@ public class Game1 : Microsoft.Xna.Framework.Game
         _spriteBatch = new SpriteBatch(GraphicsDevice);
         _pixelTexture = new Texture2D(GraphicsDevice, 1, 1);
         _pixelTexture.SetData(new[] { Color.White });
+        _font = Content.Load<SpriteFont>("Font");
     }
 
     protected override void Update(GameTime gameTime)
@@ -69,7 +84,7 @@ public class Game1 : Microsoft.Xna.Framework.Game
                 break;
             
         }
-        
+
         _previousKeyboardState = currentKeyboardState;
 
         base.Update(gameTime);
@@ -94,9 +109,11 @@ public class Game1 : Microsoft.Xna.Framework.Game
         foreach (Enemy enemy in _gameSession.Enemies)
         {
             DrawEnemy(enemy);
+            DrawEnemyHealthBar(enemy);
         }
         
         DrawPlayer();
+        DrawPlayerHealthBar();
 
         _spriteBatch.End();
 
@@ -134,7 +151,18 @@ public class Game1 : Microsoft.Xna.Framework.Game
         _spriteBatch.Draw(
             _pixelTexture,
             destinationRect,
-            Color.Red);
+            Color.Aqua);
+        
+        string text = $"{_gameSession.Player.Health}/{_gameSession.Player.MaxHealth}";
+        Vector2 textSize = _font.MeasureString(text);
+        
+        _spriteBatch.DrawString(
+            _font,
+            text,
+            new Vector2(
+                _gameSession.Player.X * TileSize + (TileSize - textSize.X) / 2,
+                _gameSession.Player.Y * TileSize - textSize.Y - 4),
+            Color.White);
     }
 
     private void DrawEnemy(Enemy enemy)
@@ -148,6 +176,71 @@ public class Game1 : Microsoft.Xna.Framework.Game
         _spriteBatch.Draw(
             _pixelTexture,
             destinationRect,
+            _damagedEnemies.ContainsKey(enemy) ? Color.Red : Color.Green);
+        
+        string text = $"{enemy.Health}/{enemy.MaxHealth}";
+        Vector2 textSize = _font.MeasureString(text);
+        
+        _spriteBatch.DrawString(
+            _font,
+            text,
+            new Vector2(
+                enemy.X * TileSize + (TileSize - textSize.X) / 2,
+                enemy.Y * TileSize - textSize.Y - 4),
+            Color.White);
+    }
+    
+    private void DrawPlayerHealthBar()
+    {
+        int width = (int) (HealthBarWidth * ((float)_gameSession.Player.Health / _gameSession.Player.MaxHealth));
+        
+        Rectangle healthBarGreen = new Rectangle(
+            _gameSession.Player.X * TileSize,
+            (_gameSession.Player.Y * TileSize) - HealthBarOffset,
+            width,
+            HealthBarHeight);
+        
+        Rectangle healthBarRed = new Rectangle(
+            _gameSession.Player.X * TileSize,
+            (_gameSession.Player.Y * TileSize) - HealthBarOffset,
+            HealthBarWidth,
+            HealthBarHeight);
+        
+        _spriteBatch.Draw(
+            _pixelTexture,
+            healthBarRed,
+            Color.Red);
+        
+        _spriteBatch.Draw(
+            _pixelTexture,
+            healthBarGreen,
+            Color.Green);
+    }
+
+    private void DrawEnemyHealthBar(Enemy enemy)
+    {
+        int width = (int) (HealthBarWidth * ((float)enemy.Health / enemy.MaxHealth));
+        
+        Rectangle healthBarGreen = new Rectangle(
+            enemy.X * TileSize,
+            (enemy.Y * TileSize) - HealthBarOffset,
+            width,
+            HealthBarHeight);
+        
+        Rectangle healthBarRed = new Rectangle(
+            enemy.X * TileSize,
+            (enemy.Y * TileSize) - HealthBarOffset,
+            HealthBarWidth,
+            HealthBarHeight);
+        
+        _spriteBatch.Draw(
+            _pixelTexture,
+            healthBarRed,
+            Color.Red);
+        
+        _spriteBatch.Draw(
+            _pixelTexture,
+            healthBarGreen,
             Color.Green);
     }
     
@@ -202,8 +295,11 @@ public class Game1 : Microsoft.Xna.Framework.Game
         {
             _gameSession.Player.Move(Direction.Right, _gameSession.TileMap);
         }
+        UpdateEnemyEffects(gameTime);
+        _gameSession.Update(gameTime.TotalGameTime);
+        
     }
-    
+
     private void UpdatePaused(KeyboardState currentKeyboardState) {}
     private void UpdateGameOver(KeyboardState currentKeyboardState) {}
 
@@ -211,5 +307,23 @@ public class Game1 : Microsoft.Xna.Framework.Game
     {
         Console.WriteLine(
             $"Игрок получил {damage} урона. Осталось здоровья: {_gameSession.Player.Health}");
+    }
+
+    private void OnEnemyDamaged(Enemy enemy)
+    {
+        _damagedEnemies[enemy] = AttackEffectDuration;
+    }
+    
+    private void UpdateEnemyEffects(GameTime gameTime)
+    {
+        foreach (var enemy in _damagedEnemies.Keys.ToList())
+        {
+            TimeSpan remaining = _damagedEnemies[enemy] - gameTime.ElapsedGameTime;
+
+            if (remaining <= TimeSpan.Zero)
+                _damagedEnemies.Remove(enemy);
+            else
+                _damagedEnemies[enemy] = remaining;
+        }
     }
 }

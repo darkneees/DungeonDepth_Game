@@ -2,12 +2,16 @@
 
 public class Enemy
 {
+    private const int AttackDamage = 10;
+    private static readonly TimeSpan AttackCooldown = TimeSpan.FromMilliseconds(1000);
+    private TimeSpan _lastAttackTime = TimeSpan.FromMilliseconds(-1000);
     public int X { get; private set; }
     public int Y { get; private set; }
     public int Health { get; private set; }
     public int MaxHealth { get; }
     
     public event Action<Enemy>? Died;
+    public event Action<Enemy>? Damaged;
 
     public Enemy(int x, int y)
     {
@@ -29,14 +33,35 @@ public class Enemy
             return;
         }
         
-        Console.WriteLine($"Получил {damage} урона");
+        
 
         int actualDamage = Math.Min(Health, damage);
         Health -= actualDamage;
+        Damaged?.Invoke(this);
+        
+        Console.WriteLine($"Получил {actualDamage} урона");
 
         if (Health == 0)
         {
             Died?.Invoke(this);
         }
+    }
+
+    public void Attack(Player player, TimeSpan totalGameTime)
+    {
+        TimeSpan currentTime = totalGameTime;
+        if (currentTime - _lastAttackTime < AttackCooldown)
+        {
+            return;
+        }
+
+        int distance = Math.Abs(X - player.X) + Math.Abs(Y - player.Y);
+        
+        if (distance == 1)
+        {
+            player.TakeDamage(AttackDamage);
+            _lastAttackTime = currentTime;
+        }
+        
     }
 }

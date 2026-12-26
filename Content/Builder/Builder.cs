@@ -67,6 +67,7 @@ public class Builder : ContentBuilder
         //        Scale = 100.0f
         //    }
         // );
+        content.Include("Font.spritefont");
 
         return content;
     }

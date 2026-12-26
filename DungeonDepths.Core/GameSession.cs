@@ -68,6 +68,14 @@ public class GameSession
             State = GameState.Playing;
         }
     }
+
+    public void Update(TimeSpan totalGameTime)
+    {
+        foreach (var enemy in Enemies)
+        {
+            enemy.Attack(Player, totalGameTime);
+        }
+    }
     
     private void OnPlayerDied()
     {
