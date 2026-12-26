@@ -1,3 +1,7 @@
+using System;
+using System.Linq;
+using DungeonDepths.Core;
+using DungeonDepths.Core.Entities;
 using DungeonDepths.Core.World;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -11,8 +15,13 @@ public class Game1 : Microsoft.Xna.Framework.Game
     private SpriteBatch _spriteBatch;
     
     private const int TileSize = 32;
+    private const int Width = 960;
+    private const int Height = 640;
     private Texture2D _pixelTexture;
-    private TileMap _tileMap;
+
+    private GameSession _gameSession;
+
+    private KeyboardState _previousKeyboardState;
 
     public Game1()
     {
@@ -23,33 +32,12 @@ public class Game1 : Microsoft.Xna.Framework.Game
 
     protected override void Initialize()
     {
-        _graphics.PreferredBackBufferWidth = 960;
-        _graphics.PreferredBackBufferHeight = 640;
+        _graphics.PreferredBackBufferWidth = Width;
+        _graphics.PreferredBackBufferHeight = Height;
         _graphics.ApplyChanges();
 
-        _tileMap = new TileMap(width: 960 / TileSize, height: 640 / TileSize, defaultTile: TileType.Floor);
-
-        // Отрисовка стен
-        for (int x = 0; x < 960 / 32; x++)
-        {
-            _tileMap[x, 0] = TileType.Wall;
-            _tileMap[x, 19] = TileType.Wall;
-            
-        }
-        // Отрисовка стен
-        for (int y = 0; y < 640 / 32; y++)
-        {
-            _tileMap[0, y] = TileType.Wall;
-            _tileMap[29, y] = TileType.Wall;
-        }
-        // Дверь
-        _tileMap[24, 0] = TileType.Door;
-        
-        // Коллона по середине
-        _tileMap[15, 10] = TileType.Wall;
-        _tileMap[15, 9] = TileType.Wall;
-        _tileMap[14, 10] = TileType.Wall;
-        _tileMap[14, 9] = TileType.Wall;
+        _gameSession = new GameSession();
+        _gameSession.Player.Damaged += OnPlayerDamaged;
 
         base.Initialize();
     }
@@ -63,14 +51,26 @@ public class Game1 : Microsoft.Xna.Framework.Game
 
     protected override void Update(GameTime gameTime)
     {
-#if !__IOS__
-        // Exit the game if the Back button (GamePad) or Escape key (Keyboard) is pressed.
-        // (iOS does not allow programmatically closing an app.)
-        if (GamePad.GetState(PlayerIndex.One).Buttons.Back == ButtonState.Pressed || Keyboard.GetState().IsKeyDown(Keys.Escape))
-            Exit();
-#endif
 
-        // TODO: Add your update logic here
+        KeyboardState currentKeyboardState = Keyboard.GetState();
+        
+        HandleGlobalInput(currentKeyboardState);
+
+        switch (_gameSession.State)
+        {
+            case GameState.Playing:
+                UpdatePlaying(currentKeyboardState, gameTime);
+                break;
+            case GameState.Paused:
+                UpdatePaused(currentKeyboardState);
+                break;
+            case GameState.GameOver:
+                UpdateGameOver(currentKeyboardState);
+                break;
+            
+        }
+        
+        _previousKeyboardState = currentKeyboardState;
 
         base.Update(gameTime);
     }
@@ -81,16 +81,23 @@ public class Game1 : Microsoft.Xna.Framework.Game
         
         _spriteBatch.Begin();
 
-        for (int x = 0; x < _tileMap.Width; x++)
+        for (int x = 0; x < _gameSession.TileMap.Width; x++)
         {
-            for (int y = 0; y < _tileMap.Height; y++)
+            for (int y = 0; y < _gameSession.TileMap.Height; y++)
             {
-                TileType tile = _tileMap[x, y];
+                TileType tile = _gameSession.TileMap[x, y];
 
                 DrawTile(tile, x, y);
             }
         }
         
+        foreach (Enemy enemy in _gameSession.Enemies)
+        {
+            DrawEnemy(enemy);
+        }
+        
+        DrawPlayer();
+
         _spriteBatch.End();
 
         base.Draw(gameTime);
@@ -114,5 +121,95 @@ public class Game1 : Microsoft.Xna.Framework.Game
         );
         
         _spriteBatch.Draw(_pixelTexture, destinationRect, tint);
+    }
+
+    private void DrawPlayer()
+    {
+        Rectangle destinationRect = new Rectangle(
+            _gameSession.Player.X * TileSize,
+            _gameSession.Player.Y * TileSize,
+            TileSize,
+            TileSize);
+
+        _spriteBatch.Draw(
+            _pixelTexture,
+            destinationRect,
+            Color.Red);
+    }
+
+    private void DrawEnemy(Enemy enemy)
+    {
+        Rectangle destinationRect = new Rectangle(
+            enemy.X * TileSize,
+            enemy.Y * TileSize,
+            TileSize,
+            TileSize);
+
+        _spriteBatch.Draw(
+            _pixelTexture,
+            destinationRect,
+            Color.Green);
+    }
+    
+    
+    private void HandleGlobalInput(KeyboardState currentKeyboardState)
+    {
+#if !__IOS__
+        // Exit the game if the Back button (GamePad) or Escape key (Keyboard) is pressed.
+        // (iOS does not allow programmatically closing an app.)
+        if (GamePad.GetState(PlayerIndex.One).Buttons.Back == ButtonState.Pressed || currentKeyboardState.IsKeyDown(Keys.Escape))
+            Exit();
+#endif
+
+        if (currentKeyboardState.IsKeyDown(Keys.P) && _previousKeyboardState.IsKeyUp(Keys.P))
+        {
+            _gameSession.TogglePause();
+        }
+    }
+
+    private void UpdatePlaying(KeyboardState currentKeyboardState, GameTime gameTime)
+    {
+        if (currentKeyboardState.IsKeyDown(Keys.F1) && _previousKeyboardState.IsKeyUp(Keys.F1))
+        {
+            _gameSession.Player.TakeDamage(15);
+        }
+
+        if (currentKeyboardState.IsKeyDown(Keys.F2) && _previousKeyboardState.IsKeyUp(Keys.F2))
+        {
+            _gameSession.Player.Attack(_gameSession.Enemies, gameTime.TotalGameTime);
+        }
+        
+        if ((currentKeyboardState.IsKeyDown(Keys.W) && _previousKeyboardState.IsKeyUp(Keys.W)) ||
+            (currentKeyboardState.IsKeyDown(Keys.Up) && _previousKeyboardState.IsKeyUp(Keys.Up)))
+        {
+            _gameSession.Player.Move(Direction.Up, _gameSession.TileMap);
+        }
+        
+        else if ((currentKeyboardState.IsKeyDown(Keys.S) && _previousKeyboardState.IsKeyUp(Keys.S)) ||
+                 (currentKeyboardState.IsKeyDown(Keys.Down) && _previousKeyboardState.IsKeyUp(Keys.Down)))
+        {
+            _gameSession.Player.Move(Direction.Down, _gameSession.TileMap);
+        }
+        
+        else if ((currentKeyboardState.IsKeyDown(Keys.A) && _previousKeyboardState.IsKeyUp(Keys.A)) ||
+                 (currentKeyboardState.IsKeyDown(Keys.Left) && _previousKeyboardState.IsKeyUp(Keys.Left)))
+        {
+            _gameSession.Player.Move(Direction.Left, _gameSession.TileMap);
+        }
+        
+        else if ((currentKeyboardState.IsKeyDown(Keys.D) && _previousKeyboardState.IsKeyUp(Keys.D)) ||
+                 (currentKeyboardState.IsKeyDown(Keys.Right) && _previousKeyboardState.IsKeyUp(Keys.Right)))
+        {
+            _gameSession.Player.Move(Direction.Right, _gameSession.TileMap);
+        }
+    }
+    
+    private void UpdatePaused(KeyboardState currentKeyboardState) {}
+    private void UpdateGameOver(KeyboardState currentKeyboardState) {}
+
+    private void OnPlayerDamaged(int damage)
+    {
+        Console.WriteLine(
+            $"Игрок получил {damage} урона. Осталось здоровья: {_gameSession.Player.Health}");
     }
 }

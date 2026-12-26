@@ -53,4 +53,17 @@ public class TileMap
             throw new IndexOutOfRangeException($"Координаты ({x}, {y}) выходят за пределы карты {Width}x{Height}.");
         }
     }
+
+    public bool IsWalkable(int x, int y)
+    {
+        TileType type = this[x, y];
+
+        return type switch
+        {
+            TileType.Floor => true,
+            TileType.Door => true,
+            TileType.Wall => false,
+            _ => false
+        };
+    }
 }
